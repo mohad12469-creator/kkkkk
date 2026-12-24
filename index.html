@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moonlit Sakura 3D</title>
+  <style>
+    * { margin: 0; padding: 0; }
+    body { background: #04030a; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script src="https://cloudflare.com"></script>
+<script>
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x04030a, 0.035);
+  const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(0, 1.2, 8.5);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  document.body.appendChild(renderer.domElement);
+
+  // إضاءة القمر وإضاءة وردية ناعمة
+  scene.add(new THREE.AmbientLight(0x403055, 1.4));
+  const moonLight = new THREE.DirectionalLight(0xdde6ff, 2.2);
+  moonLight.position.set(5, 8, 5);
+  scene.add(moonLight);
+  const pinkGlow = new THREE.PointLight(0xff77aa, 2.5, 15);
+  pinkGlow.position.set(0, 1.5, 2.5);
+  scene.add(pinkGlow);
+
+  // القمر والنجوم
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.9, 32, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfff8dc })
+  );
+  moon.position.set(3.8, 3.5, -8);
+  scene.add(moon);
+
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(900);
+  for (let i = 0; i < 900; i++) starPos[i] = (Math.random() - 0.5) * 40;
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xcce0ff, size: 0.08 })));
+
+  // مجسم البوكيه الكامل
+  const bouquet = new THREE.Group();
+  scene.add(bouquet);
+
+  // غلاف البوكيه المخروطي الشفاف
+  const wrapMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaaccff, transparent: true, opacity: 0.28, roughness: 0.2, side: THREE.DoubleSide
+  });
+  const topCone = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 0.32, 2.5, 32, 1, true), wrapMat);
+  topCone.position.y = -0.3;
+  bouquet.add(topCone);
+
+  const botCone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.95, 1.4, 32, 1, true), wrapMat);
+  botCone.position.y = -2.25;
+  bouquet.add(botCone);
+
+  // الفيونكة البنفسجية
+  const bowMat = new THREE.MeshStandardMaterial({ color: 0x9d4edd, roughness: 0.35, metalness: 0.2 });
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), bowMat);
+  knot.position.set(0, -1.55, 0.35);
+  bouquet.add(knot);
+  [-1, 1].forEach(d => {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 12, 24), bowMat);
+    loop.position.set(d * 0.35, -1.55, 0.35);
+    loop.rotation.y = d * 0.3;
+    bouquet.add(loop);
+  });
+
+  // تصميم بتلة الساكورا 3D
+  const petalShape = new THREE.Shape();
+  petalShape.moveTo(0, 0);
+  petalShape.bezierCurveTo(-0.22, 0.15, -0.24, 0.55, -0.05, 0.68);
+  petalShape.lineTo(0, 0.58);
+  petalShape.lineTo(0.05, 0.68);
+  petalShape.bezierCurveTo(0.24, 0.55, 0.22, 0.15, 0, 0);
+  const petalGeo = new THREE.ShapeGeometry(petalShape);
+
+  function createSakura(x, y, z, scale) {
+    const flower = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xff9ebb, emissive: 0x4a1028, roughness: 0.4, side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 5; i++) {
+      const p = new THREE.Mesh(petalGeo, mat);
+      p.rotation.z = (i * Math.PI * 2) / 5;
+      p.rotation.x = -0.35;
+      flower.add(p);
+    }
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffe066 })
+    );
+    flower.add(core);
+
+    // الساق الأخضر
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 2.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2d6a4f })
+    );
+    stem.position.set(-x * 0.4, -1.1, -z * 0.4);
+    stem.rotation.z = x * 0.25;
+    stem.rotation.x = -z * 0.25;
+    flower.add(stem);
+
+    flower.position.set(x, y, z);
+    flower.lookAt(x * 1.8, y + 2.2, z * 1.8);
+    flower.scale.setScalar(scale);
+    bouquet.add(flower);
+  }
+
+  // توزيع 22 زهرة ساكورا في شكل باقة دائرية
+  for (let i = 0; i < 22; i++) {
+    const phi = Math.acos(1 - (i + 0.5) / 22 * 0.65);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const r = 1.35;
+    createSakura(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.cos(phi) - 0.1,
+      r * Math.sin(phi) * Math.sin(theta),
+      0.75 + Math.random() * 0.25
+    );
+  }
+
+  // بتلات متطايرة حول البوكيه
+  const floating = [];
+  const fMat = new THREE.MeshBasicMaterial({ color: 0xffb3c6, side: THREE.DoubleSide });
+  for (let i = 0; i < 45; i++) {
+    const m = new THREE.Mesh(petalGeo, fMat);
+    m.scale.setScalar(0.22);
+    m.position.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 6);
+    scene.add(m);
+    floating.push(m);
+  }
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  function animate(t) {
+    requestAnimationFrame(animate);
+    bouquet.rotation.y = Math.sin(t * 0.0008) * 0.65;
+    bouquet.position.y = Math.sin(t * 0.0015) * 0.12;
+    floating.forEach((p, idx) => {
+      p.position.y -= 0.012;
+      p.position.x += Math.sin(t * 0.001 + idx) * 0.005;
+      p.rotation.x += 0.02;
+      p.rotation.y += 0.03;
+      if (p.position.y < -3.8) p.position.y = 3.8;
+    });
+    renderer.render(scene, camera);
+  }
+  animate(0);
+</script>
+</body>
+</html>
